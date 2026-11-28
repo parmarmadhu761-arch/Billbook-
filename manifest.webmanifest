@@ -1,0 +1,12 @@
+{
+  "name": "BILLBOOK",
+  "short_name": "BILLBOOK",
+  "description": "Smart Billing, Stock and Business Manager",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f3f6fa",
+  "theme_color": "#102a43",
+  "icons": []
+}
