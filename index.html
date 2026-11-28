@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#123b50">
+<title>BILLBOOK Medical Store</title>
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{font-family:Arial,sans-serif;color:#172b36;background:#f3f6f8}
+*{box-sizing:border-box}body{margin:0}.top{background:#123b50;color:white;padding:20px 16px}
+h1{margin:0;font-size:24px}.sub{opacity:.8;font-size:12px;margin-top:5px}
+main{max-width:760px;margin:auto;padding:14px}.tabs{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px}
+button{border:0;border-radius:10px;padding:11px 13px;background:#147d70;color:white;font-weight:600}
+button.secondary{background:#e2eaee;color:#123b50}button.danger{background:#b83232}
+.panel{background:white;border-radius:14px;padding:14px;margin:10px 0;box-shadow:0 1px 5px #0001}
+input,select{width:100%;padding:11px;border:1px solid #ccd7dd;border-radius:9px;margin:5px 0 12px;font-size:16px}
+label{font-size:13px;font-weight:bold} .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:#e8f1f4;padding:12px;border-radius:10px}.stat b{font-size:22px;display:block;margin-top:5px}
+.item{border-top:1px solid #e6ecef;padding:11px 0}.muted{color:#657780;font-size:12px}
+.hidden{display:none}.row{display:flex;justify-content:space-between;gap:8px;align-items:center}
+</style>
+</head>
+<body>
+<header class="top"><h1>💊 BILLBOOK</h1><div class="sub">MEDICAL STORE • Offline Starter</div></header>
+<main>
+<div class="tabs">
+<button onclick="show('home')">होम</button><button class="secondary" onclick="show('stock')">स्टॉक</button>
+<button class="secondary" onclick="show('add')">दवा जोड़ें</button><button class="secondary" onclick="show('bill')">बिलिंग</button>
+</div>
+<section id="home">
+<div class="grid">
+<div class="stat">कुल दवाइयाँ<b id="count">0</b></div>
+<div class="stat">कुल यूनिट<b id="units">0</b></div>
+</div>
+<div class="panel"><h3>शुरुआत करें</h3><p>दवा जोड़ें, स्टॉक देखें और डेमो बिक्री दर्ज करें। यह शुरुआती ऑफलाइन प्रोटोटाइप है।</p>
+<p class="muted">डेटा इसी ब्राउज़र/फोन के स्थानीय स्टोरेज में रहता है। अभी Gmail Cloud Sync और WhatsApp ऑटोमैशन शामिल नहीं हैं।</p></div>
+</section>
+<section id="stock" class="hidden"><div class="panel"><h3>दवा स्टॉक</h3><div id="stockList"></div></div></section>
+<section id="add" class="hidden"><div class="panel"><h3>नई दवा / स्टॉक एंट्री</h3>
+<label>दवा का नाम</label><input id="medName" placeholder="जैसे Paracetamol 500mg">
+<label>बैच नंबर</label><input id="batch" placeholder="Batch No.">
+<div class="grid"><div><label>मात्रा</label><input id="qty" type="number" min="1" value="1"></div><div><label>MRP (₹)</label><input id="mrp" type="number" min="0" step=".01"></div></div>
+<label>Expiry (MM/YYYY)</label><input id="expiry" placeholder="12/2027">
+<button onclick="addMedicine()">स्टॉक सेव करें</button>
+</div></section>
+<section id="bill" class="hidden"><div class="panel"><h3>बिक्री / बिल एंट्री</h3>
+<label>दवा चुनें</label><select id="billMed"></select><label>मात्रा</label><input id="billQty" type="number" min="1" value="1">
+<button onclick="makeSale()">बिक्री सेव करें</button><div id="billResult" class="muted"></div>
+</div><div class="panel"><h3>बिल रिकॉर्ड</h3><div id="billList"></div></div></section>
+</main>
+<script>
+const DB='billbook_local_v1';
+let meds=[], bills=[];
+function openDB(){return new Promise((resolve,reject)=>{let r=indexedDB.open(DB,1);r.onupgradeneeded=()=>{let d=r.result;d.createObjectStore('meds',{keyPath:'id',autoIncrement:true});d.createObjectStore('bills',{keyPath:'id',autoIncrement:true});};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
+async function all(store){let d=await openDB();return new Promise((res,rej)=>{let t=d.transaction(store,'readonly').objectStore(store).getAll();t.onsuccess=()=>res(t.result);t.onerror=()=>rej(t.error);});}
+async function put(store,obj){let d=await openDB();return new Promise((res,rej)=>{let t=d.transaction(store,'readwrite').objectStore(store).add(obj);t.onsuccess=()=>res(t.result);t.onerror=()=>rej(t.error);});}
+async function updateMed(m){let d=await openDB();return new Promise((res,rej)=>{let t=d.transaction('meds','readwrite').objectStore('meds').put(m);t.onsuccess=()=>res();t.onerror=()=>rej(t.error);});}
+async function refresh(){meds=await all('meds');bills=await all('bills');document.getElementById('count').textContent=meds.length;document.getElementById('units').textContent=meds.reduce((a,m)=>a+Number(m.qty),0);
+document.getElementById('stockList').innerHTML=meds.map(m=>`<div class="item"><b>${esc(m.name)}</b><div class="muted">Batch: ${esc(m.batch)} • Exp: ${esc(m.expiry)} • MRP ₹${m.mrp} • Qty ${m.qty}</div></div>`).join('')||'अभी कोई दवा नहीं जोड़ी गई।';
+document.getElementById('billMed').innerHTML=meds.map(m=>`<option value="${m.id}">${esc(m.name)} (Qty ${m.qty})</option>`).join('');
+document.getElementById('billList').innerHTML=bills.map(b=>`<div class="item"><b>Bill #${b.id}</b> • ${new Date(b.date).toLocaleString()}<div>${esc(b.name)} × ${b.qty} — ₹${b.total.toFixed(2)}</div></div>`).join('')||'अभी कोई बिल नहीं।';}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function show(id){['home','stock','add','bill'].forEach(x=>document.getElementById(x).classList.toggle('hidden',x!==id));}
+async function addMedicine(){let name=medName.value.trim(),batchNo=batch.value.trim(),q=Number(qty.value),p=Number(mrp.value),ex=expiry.value.trim();if(!name||!batchNo||!Number.isInteger(q)||q<1||!Number.isFinite(p)||p<=0||!/^((0[1-9])|(1[0-2]))\/\d{4}$/.test(ex)){alert('सभी जानकारी सही भरें।');return;}await put('meds',{name,batch:batchNo,qty:q,mrp:p,expiry:ex});medName.value=batch.value=expiry.value='';qty.value=1;mrp.value='';await refresh();show('stock');}
+async function makeSale(){let id=Number(billMed.value),q=Number(billQty.value),m=meds.find(x=>x.id===id);if(!m||!Number.isInteger(q)||q<1||q>m.qty){alert('उपलब्ध स्टॉक और मात्रा जाँचें।');return;}let total=q*m.mrp;await put('bills',{date:new Date().toISOString(),name:m.name,batch:m.batch,qty:q,mrp:m.mrp,total});m.qty-=q;await updateMed(m);billQty.value=1;document.getElementById('billResult').textContent=`डेमो बिक्री सेव हुई: ₹${total.toFixed(2)} (बिल रिकॉर्ड में उपलब्ध)`;await refresh();}
+refresh();
+if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});
+</script>
+</body></html>
